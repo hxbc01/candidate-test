@@ -1,102 +1,639 @@
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Beam Analysis Plot</title>
-</head>
-<body>
-    <form>
-        <table>
-            <tr>
-                <td>Condition</td>
-                <td>
-                    <select name="condition" id="condition">
-                        <option value="simply-supported">Simply Supported</option>
-                        <option value="two-span-unequal">Two Span Unequal</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <td>Load Force (w)</td>
-                <td><input type="text" id="w"> kN/m</td>
-            </tr>
-            <tr>
-                <td>Primary Span (L1)</td>
-                <td><input type="text" id="primarySpan" value="4"> m</td>
-            </tr>
-            <tr>
-                <td>Secondary Span (L2)</td>
-                <td><input type="text" id="secondarySpan" value=""> m</td>
-            </tr>
-            <tr>
-                <td colspan="2"><hr></td>
-            </tr>
-            <tr>
-                <td>j2</td>
-                <td><input type="text" id="j2" value="2"></td>
-            </tr>
-            <tr>
-                <td>Bending Stiffnes (EI)</td>
-                <td><input type="text" id="EI" value="3150000000000"> Nmm<sup>2</sup></td>
-            </tr>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Beam Analysis Calculator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-            <tr>
-                <td colspan="2"><hr></td>
-            </tr>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
 
-            <tr>
-                <td colspan="2" style="text-align: center;">
-                    <button type="button" id="calculate">Calculate</button>
-                </td>
-            </tr>
-        </table>
-    </form>
-    <canvas id="deflection_plot"></canvas>
-    <canvas id="shear_force_plot"></canvas>
-    <canvas id="bending_moment_plot"></canvas>
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+
+      .header {
+        text-align: center;
+        color: white;
+        margin-bottom: 30px;
+      }
+
+      .header h1 {
+        font-size: 2.5em;
+        margin-bottom: 10px;
+      }
+
+      .content {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+
+      .control-panel,
+      .analysis-section {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      .control-panel h2 {
+        color: #667eea;
+        margin-bottom: 20px;
+        font-size: 1.3em;
+      }
+
+      .form-group {
+        margin-bottom: 15px;
+      }
+
+      .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        color: #333;
+        font-weight: 500;
+      }
+
+      .form-group input,
+      .form-group select {
+        width: 100%;
+        padding: 8px 12px;
+        border: 2px solid #e0e0e0;
+        border-radius: 5px;
+        font-size: 1em;
+        transition: border-color 0.3s;
+      }
+
+      .form-group input:focus,
+      .form-group select:focus {
+        outline: none;
+        border-color: #667eea;
+      }
+
+      .button-group {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+      }
+
+      button {
+        flex: 1;
+        padding: 12px;
+        border: none;
+        border-radius: 5px;
+        font-size: 1em;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+
+      .btn-analyze {
+        background: #667eea;
+        color: white;
+      }
+
+      .btn-analyze:hover {
+        background: #5568d3;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+      }
+
+      .btn-reset {
+        background: #f0f0f0;
+        color: #333;
+      }
+
+      .btn-reset:hover {
+        background: #e0e0e0;
+      }
+
+      .results-summary {
+        background: #f5f5f5;
+        padding: 15px;
+        border-radius: 5px;
+        margin-top: 20px;
+        display: none;
+      }
+
+      .results-summary.show {
+        display: block;
+      }
+
+      .result-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #ddd;
+      }
+
+      .result-item:last-child {
+        border-bottom: none;
+      }
+
+      .result-label {
+        color: #667eea;
+        font-weight: 600;
+      }
+
+      .result-value {
+        color: #333;
+      }
+
+      .charts-section {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 20px;
+      }
+
+      .chart-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        position: relative;
+        height: 400px;
+      }
+
+      .chart-container h3 {
+        color: #667eea;
+        margin-bottom: 15px;
+        font-size: 1.1em;
+      }
+
+      .chart-wrapper {
+        position: relative;
+        height: 330px;
+      }
+
+      @media (max-width: 1024px) {
+        .content {
+          grid-template-columns: 1fr;
+        }
+
+        .control-panel,
+        .analysis-section {
+          grid-column: 1;
+        }
+      }
+
+      @media (max-width: 768px) {
+        .charts-section {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🏗️ Beam Analysis Calculator</h1>
+        <p>
+          Calculate shear force, bending moment, and deflection for structural
+          beams
+        </p>
+      </div>
+
+      <div class="content">
+        <div class="control-panel">
+          <h2>Analysis Parameters</h2>
+
+          <div class="form-group">
+            <label for="beamType">Beam Type:</label>
+            <select id="beamType" onchange="updateFormFields()">
+              <option value="simple">Simply Supported (Single Span)</option>
+              <option value="continuous">Continuous (Two Spans)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="load">Distributed Load (kN/m):</label>
+            <input type="number" id="load" value="20" step="0.1" />
+          </div>
+
+          <div class="form-group" id="spanGroup">
+            <label for="span">Span Length (m):</label>
+            <input type="number" id="span" value="8" step="0.1" />
+          </div>
+
+          <div class="form-group" id="span1Group" style="display: none">
+            <label for="span1">Span 1 (m):</label>
+            <input type="number" id="span1" value="4" step="0.1" />
+          </div>
+
+          <div class="form-group" id="span2Group" style="display: none">
+            <label for="span2">Span 2 (m):</label>
+            <input type="number" id="span2" value="5" step="0.1" />
+          </div>
+
+          <div class="form-group">
+            <label for="ei">Flexural Rigidity (N·mm²):</label>
+            <input type="number" id="ei" value="3.15e12" step="1e12" />
+          </div>
+
+          <div class="form-group">
+            <label for="amplification">Amplification Factor:</label>
+            <input type="number" id="amplification" value="1" step="0.1" />
+          </div>
+
+          <div class="button-group">
+            <button class="btn-analyze" onclick="analyzeBeam()">Analyze</button>
+            <button class="btn-reset" onclick="resetForm()">Reset</button>
+          </div>
+
+          <div class="results-summary" id="resultsSummary">
+            <div class="result-item">
+              <span class="result-label">Max Moment:</span>
+              <span class="result-value" id="maxMoment">-</span>
+            </div>
+            <div class="result-item">
+              <span class="result-label">Max Deflection:</span>
+              <span class="result-value" id="maxDeflection">-</span>
+            </div>
+            <div class="result-item" id="maxShearItem">
+              <span class="result-label">Max Shear:</span>
+              <span class="result-value" id="maxShear">-</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="analysis-section">
+          <h2>Beam Configuration</h2>
+          <canvas id="beamDiagram" width="400" height="300"></canvas>
+          <p style="margin-top: 15px; color: #666; font-size: 0.9em">
+            <strong>Beam Type:</strong>
+            <span id="typeDisplay">Simply Supported</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="charts-section">
+        <div class="chart-container">
+          <h3>Shear Force Diagram</h3>
+          <div class="chart-wrapper">
+            <canvas id="shearChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-container">
+          <h3>Bending Moment Diagram</h3>
+          <div class="chart-wrapper">
+            <canvas id="momentChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-container">
+          <h3>Deflection Diagram</h3>
+          <div class="chart-wrapper">
+            <canvas id="deflectionChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <script src="js/beam-analysis.js"></script>
-    <script src="js/analysis-plotter.js"></script>
-
     <script>
-        /**
-         * Get float value of specified field
-         */
-        function floatVal(id) {
-            return parseFloat(
-                document.getElementById(id).value
-            );
+      let shearChart, momentChart, deflectionChart;
+
+      function updateFormFields() {
+        const beamType = document.getElementById("beamType").value;
+        const spanGroup = document.getElementById("spanGroup");
+        const span1Group = document.getElementById("span1Group");
+        const span2Group = document.getElementById("span2Group");
+        const typeDisplay = document.getElementById("typeDisplay");
+
+        if (beamType === "simple") {
+          spanGroup.style.display = "block";
+          span1Group.style.display = "none";
+          span2Group.style.display = "none";
+          typeDisplay.textContent = "Simply Supported";
+        } else {
+          spanGroup.style.display = "none";
+          span1Group.style.display = "block";
+          span2Group.style.display = "block";
+          typeDisplay.textContent = "Continuous (Two Spans)";
+        }
+      }
+
+      function analyzeBeam() {
+        const beamType = document.getElementById("beamType").value;
+        const load = parseFloat(document.getElementById("load").value);
+        const ei = parseFloat(document.getElementById("ei").value);
+        const amplification = parseFloat(
+          document.getElementById("amplification").value,
+        );
+
+        let results;
+
+        if (beamType === "simple") {
+          const span = parseFloat(document.getElementById("span").value);
+          results = BeamAnalysis.analyzer.simplySupported({
+            load,
+            span,
+            ei,
+            amplification,
+            points: 51,
+          });
+        } else {
+          const span1 = parseFloat(document.getElementById("span1").value);
+          const span2 = parseFloat(document.getElementById("span2").value);
+          results = BeamAnalysis.analyzer.continuousBeam({
+            load,
+            span1,
+            span2,
+            ei,
+            amplification,
+            points: 51,
+          });
         }
 
-        function stringVal(id) {
-            return document.getElementById(id).value;
-        }
+        updateCharts(results);
+        updateResults(results);
+        drawBeamDiagram();
+      }
 
-        document.getElementById('calculate').addEventListener('click', function(e) {
-            var beam = new Beam();
-
-            beam.primarySpan    = floatVal('primarySpan');
-            beam.secondarySpan  = floatVal('secondarySpan');
-            beam.material       = new Material('No Name', {
-                EI : floatVal('EI')
-            });
-
-            var plotter = {
-                deflection      : new AnalysisPlotter('deflection_plot'),
-                shearForce      : new AnalysisPlotter('shear_force_plot'),
-                bendingMoment   : new AnalysisPlotter('bending_moment_plot')
-            }
-
-            var beamAnalysis        = new BeamAnalysis();
-            var deflectionData      = beamAnalysis.getDeflection(beam, floatVal('w'), stringVal('condition'));
-            var bendingMomentData   = beamAnalysis.getBendingMoment(beam, floatVal('w'), stringVal('condition'));
-            var shearForceData      = beamAnalysis.getShearForce(beam, floatVal('w'), stringVal('condition'));
-
-            plotter.deflection.plot(deflectionData);
-            plotter.shearForce.plot(shearForceData);
-            plotter.bendingMoment.plot(bendingMomentData);
+      function updateCharts(results) {
+        // Shear Force Chart
+        if (shearChart) shearChart.destroy();
+        const shearCtx = document.getElementById("shearChart").getContext("2d");
+        shearChart = new Chart(shearCtx, {
+          type: "line",
+          data: {
+            labels: results.x.map((v) => v.toFixed(2)),
+            datasets: [
+              {
+                label: "Shear Force (kN)",
+                data: results.shearForce,
+                borderColor: "#FF6B6B",
+                backgroundColor: "rgba(255, 107, 107, 0.1)",
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { drawBorder: true },
+              },
+            },
+          },
         });
+
+        // Bending Moment Chart
+        if (momentChart) momentChart.destroy();
+        const momentCtx = document
+          .getElementById("momentChart")
+          .getContext("2d");
+        momentChart = new Chart(momentCtx, {
+          type: "line",
+          data: {
+            labels: results.x.map((v) => v.toFixed(2)),
+            datasets: [
+              {
+                label: "Bending Moment (kN·m)",
+                data: results.bendingMoment,
+                borderColor: "#4ECDC4",
+                backgroundColor: "rgba(78, 205, 196, 0.1)",
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { drawBorder: true },
+              },
+            },
+          },
+        });
+
+        // Deflection Chart
+        if (deflectionChart) deflectionChart.destroy();
+        const deflectionCtx = document
+          .getElementById("deflectionChart")
+          .getContext("2d");
+        deflectionChart = new Chart(deflectionCtx, {
+          type: "line",
+          data: {
+            labels: results.x.map((v) => v.toFixed(2)),
+            datasets: [
+              {
+                label: "Deflection (mm)",
+                data: results.deflection,
+                borderColor: "#95E1D3",
+                backgroundColor: "rgba(149, 225, 211, 0.1)",
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true },
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { drawBorder: true },
+              },
+            },
+          },
+        });
+      }
+
+      function updateResults(results) {
+        const resultsSummary = document.getElementById("resultsSummary");
+        document.getElementById("maxMoment").textContent =
+          (results.maxMoment || results.maxMomentPositive || 0).toFixed(2) +
+          " kN·m";
+        document.getElementById("maxDeflection").textContent =
+          (results.maxDeflection || 0).toFixed(4) + " mm";
+
+        const maxShearItem = document.getElementById("maxShearItem");
+        const maxShear = Math.max(...results.shearForce.map(Math.abs));
+        document.getElementById("maxShear").textContent =
+          maxShear.toFixed(2) + " kN";
+
+        resultsSummary.classList.add("show");
+      }
+
+      function drawBeamDiagram() {
+        const canvas = document.getElementById("beamDiagram");
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const beamType = document.getElementById("beamType").value;
+        const padding = 50;
+        const beamY = canvas.height / 2;
+        const beamHeight = 20;
+
+        if (beamType === "simple") {
+          const span = parseFloat(document.getElementById("span").value);
+          const beamWidth = canvas.width - 2 * padding;
+          const beamStart = padding;
+          const beamEnd = canvas.width - padding;
+
+          // Draw beam
+          ctx.fillStyle = "#667eea";
+          ctx.fillRect(
+            beamStart,
+            beamY - beamHeight / 2,
+            beamWidth,
+            beamHeight,
+          );
+
+          // Draw supports (triangles)
+          ctx.fillStyle = "#333";
+          // Left support
+          ctx.beginPath();
+          ctx.moveTo(beamStart, beamY + beamHeight / 2);
+          ctx.lineTo(beamStart - 15, beamY + 25);
+          ctx.lineTo(beamStart + 15, beamY + 25);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right support
+          ctx.beginPath();
+          ctx.moveTo(beamEnd, beamY + beamHeight / 2);
+          ctx.lineTo(beamEnd - 15, beamY + 25);
+          ctx.lineTo(beamEnd + 15, beamY + 25);
+          ctx.closePath();
+          ctx.fill();
+
+          // Draw load arrows
+          ctx.strokeStyle = "#FF6B6B";
+          ctx.lineWidth = 2;
+          const arrowSpacing = beamWidth / 5;
+          for (let i = 1; i < 5; i++) {
+            const x = beamStart + i * arrowSpacing;
+            ctx.beginPath();
+            ctx.moveTo(x, beamY - beamHeight / 2 - 30);
+            ctx.lineTo(x, beamY - beamHeight / 2 - 5);
+            ctx.stroke();
+            // Arrow head
+            ctx.beginPath();
+            ctx.moveTo(x, beamY - beamHeight / 2 - 5);
+            ctx.lineTo(x - 5, beamY - beamHeight / 2 - 15);
+            ctx.lineTo(x + 5, beamY - beamHeight / 2 - 15);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Labels
+          ctx.fillStyle = "#333";
+          ctx.font = "12px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(span + " m", canvas.width / 2, canvas.height - 10);
+        } else {
+          const span1 = parseFloat(document.getElementById("span1").value);
+          const span2 = parseFloat(document.getElementById("span2").value);
+          const totalSpan = span1 + span2;
+          const beamWidth = canvas.width - 2 * padding;
+          const beamStart = padding;
+          const beamEnd = canvas.width - padding;
+          const mid = beamStart + (beamWidth * span1) / totalSpan;
+
+          // Draw beam
+          ctx.fillStyle = "#667eea";
+          ctx.fillRect(
+            beamStart,
+            beamY - beamHeight / 2,
+            beamWidth,
+            beamHeight,
+          );
+
+          // Draw supports
+          ctx.fillStyle = "#333";
+          // Left support
+          ctx.beginPath();
+          ctx.moveTo(beamStart, beamY + beamHeight / 2);
+          ctx.lineTo(beamStart - 15, beamY + 25);
+          ctx.lineTo(beamStart + 15, beamY + 25);
+          ctx.closePath();
+          ctx.fill();
+
+          // Middle support
+          ctx.beginPath();
+          ctx.moveTo(mid, beamY + beamHeight / 2);
+          ctx.lineTo(mid - 15, beamY + 25);
+          ctx.lineTo(mid + 15, beamY + 25);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right support
+          ctx.beginPath();
+          ctx.moveTo(beamEnd, beamY + beamHeight / 2);
+          ctx.lineTo(beamEnd - 15, beamY + 25);
+          ctx.lineTo(beamEnd + 15, beamY + 25);
+          ctx.closePath();
+          ctx.fill();
+
+          // Labels
+          ctx.fillStyle = "#333";
+          ctx.font = "12px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(span1 + " m", (beamStart + mid) / 2, canvas.height - 10);
+          ctx.fillText(span2 + " m", (mid + beamEnd) / 2, canvas.height - 10);
+        }
+      }
+
+      function resetForm() {
+        document.getElementById("beamType").value = "simple";
+        document.getElementById("load").value = "20";
+        document.getElementById("span").value = "8";
+        document.getElementById("span1").value = "4";
+        document.getElementById("span2").value = "5";
+        document.getElementById("ei").value = "3.15e12";
+        document.getElementById("amplification").value = "1";
+        document.getElementById("resultsSummary").classList.remove("show");
+        updateFormFields();
+        drawBeamDiagram();
+      }
+
+      // Initialize on page load
+      window.addEventListener("load", () => {
+        updateFormFields();
+        drawBeamDiagram();
+      });
     </script>
-</body>
+  </body>
 </html>
